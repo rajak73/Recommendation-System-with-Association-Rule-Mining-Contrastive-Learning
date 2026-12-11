@@ -1,98 +1,68 @@
-# Recommendation-System-with-Association-Rule-Mining-Contrastive-Learning
+# Recommendation System with Association Rule Mining and Contrastive Learning
 
+A research notebook from a project at the **National Institute of Technology, Patna** (April 2025). The idea ("PrecisionRec"): mine **positive and negative association rules** from shopping baskets, use them as positive/negative pairs to learn **item embeddings with contrastive learning**, and initialise a **Transformer-based SASRec** next-item recommender with those embeddings.
 
-
-PrecisionRec is a hybrid recommendation system developed at **National Institute of Technology, Patna** to enhance personalization in retail and e-commerce. It integrates **association rule mining** (positive and negative rules) with **contrastive learning** to generate high-quality item embeddings, used in a **Transformer-based SASRec** model for sequential recommendations.
-
----
-
-## 🛠️ Tech Stack
-
-- Python 3.8+
-- PyTorch
-- Pandas, NumPy, Scikit-learn
-- Contrastive Learning
-- Transformers (SASRec)
+Everything lives in one Jupyter notebook, `RS_AR_CL.ipynb`. There are no separate scripts.
 
 ---
 
-## ✨ Features
+## What's in this repository
 
-- **Hybrid Approach**: Combines association rule mining and contrastive learning for robust item embeddings.
-- **Sequential Recommendations**: Utilizes SASRec Transformer for accurate next-item prediction.
-- **Scalable Design**: Embeddings are modular and compatible with other ML/DL architectures (e.g., GNNs, RNNs).
-- **Optimized Training**: Early stopping, learning rate scheduling, and hyperparameter tuning.
-- **Evaluation Metrics**: Uses Recall@10 and NDCG@10 for performance measurement.
-
----
-
-## 📂 Datasets
-
-- **Dunnhumby**: Retail transaction dataset for market basket analysis.
-- **Ta-Feng**: Grocery shopping dataset for sequential recommendations.
+| File | What it is |
+|---|---|
+| `RS_AR_CL.ipynb` | The full pipeline: rule mining → contrastive item embeddings → SASRec training and evaluation (Recall@k, NDCG@k). A commented-out item-kNN baseline is at the end. |
+| `Dunnhumby.csv`, `TaFeng.csv`, `Valuedshopper.csv` | Transaction data with columns `CUSTOMER_ID`, `ORDER_NUMBER`, `MATERIAL_NUMBER` (integer ids). The notebook uses `Dunnhumby.csv`; change the file names in the notebook to use another dataset. |
+| `requirements.txt` | Python packages the notebook imports, plus JupyterLab. |
 
 ---
 
-## 🔧 Installation
+## How the notebook works
+
+1. **Baskets** — group purchases by `CUSTOMER_ID`. By default rules are mined from the first 200 customers (`MAX_CUSTOMERS`; set it to `None` for all customers — much slower).
+2. **Association rules** — frequent 1- and 2-itemsets (`minsupp`), phi correlation, and confidence give positive rules (X → Y) and negative rules (X → ¬Y). Redundant and overlapping rules are filtered.
+3. **Contrastive item embeddings** — each positive rule is a positive pair, each negative rule a negative pair. A 16-dimensional `nn.Embedding` is trained with a cosine-embedding contrastive loss (positive pairs pulled together, negative pairs pushed below a cosine-similarity margin).
+4. **SASRec** — each customer's sequence (all but the last item) trains a 2-layer Transformer encoder whose item embeddings start from the learned vectors; the last item is held out for Recall@5/10 and NDCG@5/10.
+
+---
+
+## Running it
 
 ```bash
-# Clone the repository
-git clone https://github.com/lkroy/PrecisionRec.git
-cd PrecisionRec
+git clone https://github.com/rajak73/Recommendation-System-with-Association-Rule-Mining-Contrastive-Learning.git
+cd Recommendation-System-with-Association-Rule-Mining-Contrastive-Learning
 
-# Create a virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+jupyter lab RS_AR_CL.ipynb
 ```
 
-Download the datasets (e.g., Dunnhumby, Ta-Feng) and place them in the `data/` directory.
+Run the cells top to bottom (the SASRec cell needs the embeddings learned in the cells above it). A GPU is used automatically if PyTorch can see one.
 
 ---
 
-## 🚀 Usage
+## Results
 
-### 1. Preprocess the Dataset
+| Dataset | Recall@10 | NDCG@10 |
+|---|---|---|
+| Dunnhumby | to be regenerated | to be regenerated |
 
-```bash
-python preprocess.py --dataset dunnhumby --output data/processed/
-```
-
-### 2. Train the Model
-
-```bash
-python train.py --model precisionrec --dataset dunnhumby --epochs 50 --batch_size 128
-```
-
-### 3. Evaluate the Model
-
-```bash
-python evaluate.py --model precisionrec --dataset dunnhumby --metrics recall@10 ndcg@10
-```
+The metrics printed in the notebook (Dunnhumby Recall@10 0.1357, NDCG@10 0.0906) come from a run in which SASRec was initialised with **random** item embeddings, the contrastive encoder had not been trained, and the padding mask was inverted. They are therefore a baseline, not results of the proposed method. Re-run the notebook to get numbers for the full pipeline. An earlier version of this README also listed Ta-Feng results; no run in this repository produces them.
 
 ---
 
-## 🧠 Model Architecture
+## Known limitations
 
-- **Association Rule Mining**: Extracts positive and negative item relationships using Apriori-based algorithms.
-- **Contrastive Learning**: Captures co-occurrence and mutual exclusivity patterns for embedding generation.
-- **SASRec Transformer**: Learns sequential patterns of user behavior for next-item recommendations.
-- **Optimization**: Uses early stopping and dynamic learning rate scheduling.
-
----
-
-## 📊 Results
-
-| Dataset    | Recall@10 | NDCG@10 |
-|------------|-----------|---------|
-| Dunnhumby  | 0.1357    | 0.0906  |
-| Ta-Feng    | 0.1324    | 0.0887  |
+- Rule mining uses a 200-customer subset by default and only considers frequent 2-itemsets, so many negatively correlated pairs are never evaluated.
+- Positive pairs greatly outnumber negative pairs (about 156k vs 2k in the original run).
+- The cleaned rule lists from `remove_weaker_symmetric_rules` are computed but not used for training.
+- No validation split, early stopping or learning-rate scheduling yet.
+- The CSV files are committed to the repository; check the original datasets' terms (Dunnhumby, Ta-Feng, Kaggle "Acquire Valued Shoppers") before redistributing them.
 
 ---
 
-## 🔮 Future Work
+## Future work
 
 - Integrate **Graph Neural Networks (GNNs)** for better item relationship modeling.
 - Support **real-time recommendation** using streaming data.
@@ -100,25 +70,10 @@ python evaluate.py --model precisionrec --dataset dunnhumby --metrics recall@10 
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
-Contributions are welcome! Feel free to:
+Issues and pull requests are welcome.
 
-- Open an issue for bugs or suggestions.
-- Submit a pull request with improvements.
+## License
 
----
-
-## 📜 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-
-
----
-
-## 📅 Timeline
-
-Project Duration: **April 2025**
+No license file has been added yet, so all rights are reserved by default. Add a `LICENSE` file (for example MIT) if you want others to reuse the code.
