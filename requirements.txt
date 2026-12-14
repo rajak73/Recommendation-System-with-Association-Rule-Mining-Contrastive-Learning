@@ -1,0 +1,8 @@
+# Packages imported by RS_AR_CL.ipynb (the original run used Python 3.12 and torch 2.7).
+numpy
+pandas
+scikit-learn
+torch>=2.0
+tqdm
+# To open and run the notebook
+jupyterlab
