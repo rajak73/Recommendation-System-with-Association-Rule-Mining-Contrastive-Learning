@@ -10,7 +10,7 @@ Everything lives in one Jupyter notebook, `RS_AR_CL.ipynb`. There are no separat
 
 | File | What it is |
 |---|---|
-| `RS_AR_CL.ipynb` | The full pipeline: rule mining → contrastive item embeddings → SASRec training and evaluation (Recall@k, NDCG@k). A commented-out item-kNN baseline is at the end. |
+| `RS_AR_CL.ipynb` | The full pipeline: rule mining → contrastive item embeddings → SASRec training and evaluation (Recall@k, NDCG@k). A popularity baseline on the same split follows; a commented-out item-kNN baseline is at the end. |
 | `Dunnhumby.csv`, `TaFeng.csv`, `Valuedshopper.csv` | Transaction data with columns `CUSTOMER_ID`, `ORDER_NUMBER`, `MATERIAL_NUMBER` (integer ids). The notebook uses `Dunnhumby.csv`; change the file names in the notebook to use another dataset. |
 | `requirements.txt` | Python packages the notebook imports, plus JupyterLab. |
 
@@ -18,7 +18,7 @@ Everything lives in one Jupyter notebook, `RS_AR_CL.ipynb`. There are no separat
 
 ## How the notebook works
 
-1. **Baskets** — group purchases by `CUSTOMER_ID`. By default rules are mined from the first 200 customers (`MAX_CUSTOMERS`; set it to `None` for all customers — much slower).
+1. **Baskets** — each customer's last purchase is held out first (it is the item SASRec is tested on), and the remaining purchases are grouped by `CUSTOMER_ID`, so the rules and embeddings never see a test item. By default rules are mined from the first 200 customers (`MAX_CUSTOMERS`; set it to `None` for all customers — much slower).
 2. **Association rules** — frequent 1- and 2-itemsets (`minsupp`), phi correlation, and confidence give positive rules (X → Y) and negative rules (X → ¬Y). Redundant and overlapping rules are filtered.
 3. **Contrastive item embeddings** — each positive rule is a positive pair, each negative rule a negative pair. A 16-dimensional `nn.Embedding` is trained with a cosine-embedding contrastive loss (positive pairs pulled together, negative pairs pushed below a cosine-similarity margin).
 4. **SASRec** — each customer's sequence (all but the last item) trains a 2-layer Transformer encoder whose item embeddings start from the learned vectors; the last item is held out for Recall@5/10 and NDCG@5/10.
@@ -38,24 +38,29 @@ pip install -r requirements.txt
 jupyter lab RS_AR_CL.ipynb
 ```
 
-Run the cells top to bottom (the SASRec cell needs the embeddings learned in the cells above it). A GPU is used automatically if PyTorch can see one.
+Run the cells top to bottom (the SASRec cell needs the embeddings learned in the cells above it). A GPU is used automatically if PyTorch can see one. On CPU a full run takes about 3 hours: roughly 45 minutes of rule mining and 2.5 hours of SASRec training.
 
 ---
 
 ## Results
 
-| Dataset | Recall@10 | NDCG@10 |
-|---|---|---|
-| Dunnhumby | to be regenerated | to be regenerated |
+Dunnhumby, all 5,632 customers. Each customer's last purchase is the test item. One run on CPU, seed 42; the outputs are saved in the notebook.
 
-The metrics printed in the notebook (Dunnhumby Recall@10 0.1357, NDCG@10 0.0906) come from a run in which SASRec was initialised with **random** item embeddings, the contrastive encoder had not been trained, and the padding mask was inverted. They are therefore a baseline, not results of the proposed method. Re-run the notebook to get numbers for the full pipeline. An earlier version of this README also listed Ta-Feng results; no run in this repository produces them.
+| Method | Recall@5 | NDCG@5 | Recall@10 | NDCG@10 |
+|---|---|---|---|---|
+| Popularity (most-bought training items) | 0.0985 | 0.0562 | 0.1104 | 0.0599 |
+| SASRec initialised with the rule-based contrastive embeddings | **0.1007** | **0.0763** | **0.1234** | **0.0836** |
+
+SASRec beats popularity by 1.3 points of Recall@10 and 2.4 points of NDCG@10. Most of the gain is in ranking the right item higher, not in finding more of them. With one seed and no run of SASRec from random embeddings on the fixed code, this does not yet show how much the association-rule embeddings add on their own; that ablation is the next experiment. Ta-Feng and Valued Shoppers have not been run.
+
+Earlier versions of this README quoted Recall@10 0.1357 and NDCG@10 0.0906. Those came from a broken run (random embeddings, an untrained encoder, an inverted padding mask) and are not comparable.
 
 ---
 
 ## Known limitations
 
 - Rule mining uses a 200-customer subset by default and only considers frequent 2-itemsets, so many negatively correlated pairs are never evaluated.
-- Positive pairs greatly outnumber negative pairs (about 156k vs 2k in the original run).
+- Positive pairs greatly outnumber negative pairs (157,858 vs 1,868 in the run above).
 - The cleaned rule lists from `remove_weaker_symmetric_rules` are computed but not used for training.
 - No validation split, early stopping or learning-rate scheduling yet.
 - The CSV files are committed to the repository; check the original datasets' terms (Dunnhumby, Ta-Feng, Kaggle "Acquire Valued Shoppers") before redistributing them.
