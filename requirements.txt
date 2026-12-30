@@ -1,4 +1,5 @@
-# Packages imported by RS_AR_CL.ipynb (the original run used Python 3.12 and torch 2.7).
+# Packages imported by RS_AR_CL.ipynb. The saved outputs come from Python 3.13.18,
+# torch 2.16 and pandas 3.1 (see the note at the top of the notebook).
 numpy
 pandas
 scikit-learn

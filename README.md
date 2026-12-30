@@ -38,7 +38,7 @@ pip install -r requirements.txt
 jupyter lab RS_AR_CL.ipynb
 ```
 
-Run the cells top to bottom (the SASRec cell needs the embeddings learned in the cells above it). A GPU is used automatically if PyTorch can see one. On CPU a full run takes about 3 hours: roughly 45 minutes of rule mining and 2.5 hours of SASRec training.
+Run the cells top to bottom (the SASRec cell needs the embeddings learned in the cells above it). Only the SASRec cell uses a GPU, and only if PyTorch can see one; rule mining (plain Python) and the contrastive encoder always run on the CPU. On CPU a full run takes about 3 hours: roughly 45 minutes of rule mining and 2.5 hours of SASRec training.
 
 ---
 
@@ -60,8 +60,9 @@ Earlier versions of this README quoted Recall@10 0.1357 and NDCG@10 0.0906. Thos
 ## Known limitations
 
 - Rule mining uses a 200-customer subset by default and only considers frequent 2-itemsets, so many negatively correlated pairs are never evaluated.
+- With 200 baskets, `minsupp=0.005` is a support of one basket, so the support filter keeps every item in those baskets and every pair bought together even once (3,933 items and 892,415 pairs in the run above). Only the correlation and confidence thresholds prune rules.
 - Positive pairs greatly outnumber negative pairs (157,858 vs 1,868 in the run above).
-- The cleaned rule lists from `remove_weaker_symmetric_rules` are computed but not used for training.
+- The cleaned rule lists from `remove_weaker_symmetric_rules` are computed but not used for training. They hold the same rules anyway: `filter_redundant_rules` already keeps one rule per item pair.
 - No validation split, early stopping or learning-rate scheduling yet.
 - The CSV files are committed to the repository; check the original datasets' terms (Dunnhumby, Ta-Feng, Kaggle "Acquire Valued Shoppers") before redistributing them.
 
