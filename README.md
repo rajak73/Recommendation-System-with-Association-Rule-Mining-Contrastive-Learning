@@ -81,4 +81,4 @@ Issues and pull requests are welcome.
 
 ## License
 
-No license file has been added yet, so all rights are reserved by default. Add a `LICENSE` file (for example MIT) if you want others to reuse the code.
+[MIT](LICENSE). You may reuse the code and the notebook; keep the copyright notice.
